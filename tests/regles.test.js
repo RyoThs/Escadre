@@ -309,4 +309,17 @@ test("trophées : sur le fil (selon le nombre de navires), amiral, fidèle, beau
   assert.ok(p.trophees.fidele);
   assert.deepStrictEqual(TR.beauJoueur(p), ["beau"]);
 });
+
+// ---------- Sécurité (audit du 2026-11-29) ----------
+test("sécurité : la page n'accepte que son propre code (règle CSP stricte)", () => {
+  const html = require("fs").readFileSync(require("path").join(__dirname, "..", "index.html"), "utf8");
+  const m = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+  assert.ok(m, "il manque la balise CSP dans index.html");
+  const csp = m[1];
+  for (const regle of ["default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"])
+    assert.ok(csp.includes(regle), "règle manquante : " + regle);
+  assert.ok(!/script-src[^;]*'unsafe-(inline|eval)'/.test(csp), "le code en ligne ou eval ne doit jamais être autorisé");
+  const connect = (csp.match(/connect-src ([^;]+)/) || [])[1] || "";
+  assert.deepStrictEqual(connect.trim().split(/\s+/).sort(), ["'self'", "https://0.peerjs.com", "wss://0.peerjs.com"].sort(), "connexions limitées au serveur de mise en relation PeerJS");
+});
 console.log(`\n${ok} tests réussis`);

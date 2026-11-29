@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <!-- Sécurité : la page n'exécute que son propre code (audit du 2026-11-29) -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>Escadre — Bataille navale</title>
   <meta name="description" content="La bataille navale revisitée, à deux, chacun sur son téléphone.">
   <meta name="theme-color" content="#F4EEE2">
