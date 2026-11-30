@@ -16,7 +16,8 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((cles) => Promise.all(cles.filter((c) => c !== CACHE).map((c) => caches.delete(c))))
+    // Seulement NOS anciens caches : les autres applis de ryoths.github.io partagent le même espace.
+    caches.keys().then((cles) => Promise.all(cles.filter((c) => c.startsWith("escadre-") && c !== CACHE).map((c) => caches.delete(c))))
   );
   self.clients.claim();
 });
