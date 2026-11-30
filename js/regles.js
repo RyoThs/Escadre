@@ -149,7 +149,13 @@
     return r.taille >= 10 || r.bonus === 0;
   }
 
+  // Code d'invitation (souvent lu dans un lien) : lettres et chiffres, 5 au maximum
+  function nettoyerCode(code) {
+    return typeof code === "string" ? code.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5) : "";
+  }
+
   const api = {
+    nettoyerCode,
     TAILLES, TAILLES_COMPETENCES, LETTRES, NAVIRES, BASE, BONUS,
     normaliser, flotteDe, infoNavire, casesNavire, totalCases, nomCase, casesDe, encombrement,
     dansLaGrille, recadrer, placementValide, flotteValide, placementAleatoire, reglesJouables,

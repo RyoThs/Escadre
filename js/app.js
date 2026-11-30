@@ -15,6 +15,7 @@
   "use strict";
   const R = window.Regles;
   const M = window.Moteur;
+  const PG = window.Progression;
   const CLE_PARTIE = "escadre.partie.v2";
   const CLE_PROFIL = "escadre.profil.v1";
   const CLE_ORDI = "escadre.ordinateur.v2";   // mémoire de l'ordinateur (mode solo)
@@ -48,6 +49,7 @@
   const profil = Object.assign({ nom: "", son: true, victoires: 0, defaites: 0, jeton: aleatoire(16), id: aleatoire(10), niveau: "moyen" }, lire(CLE_PROFIL) || {});
   profil.reglages = R.normaliser(profil.reglages || {});
   Trophees.initialiser(profil);
+  if (!Number.isFinite(profil.xp) || profil.xp < 0) profil.xp = 0;
   ecrire(CLE_PROFIL, profil);
   Sons.regler(profil.son);
 
@@ -123,8 +125,23 @@
     lancer();
   }
 
+  // Défi du jour : partie solo contre le Capitaine, sur la carte et la flotte du jour
+  function creerPartieDefi() {
+    abandonner();
+    profil.nom = nomJoueur(); sauverProfil();
+    const defi = PG.defiDuJour();
+    effacer(CLE_ORDI);
+    P = Object.assign(
+      { role: "hote", code: "DEFI", solo: { niveau: "moyen" }, defi: { jour: defi.jour, graine: defi.graine, compte: !PG.dejaJoue(profil, defi.jour) },
+        jetonInvite: "ordinateur-moyen", nomAdverse: IA.NIVEAUX.moyen.nom, adversaireParti: false },
+      champsDePartie(aleatoire(8), "hote", defi.regles) // dans le défi, tu tires toujours en premier
+    );
+    sauver();
+    lancer();
+  }
+
   function rejoindrePartie(code) {
-    code = (code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    code = R.nettoyerCode(code || "");
     if (code.length !== 5) { toast("Le code fait 5 caractères."); return; }
     abandonner();
     profil.nom = nomJoueur(); sauverProfil();
@@ -147,6 +164,7 @@
     if (P.solo) {
       liaison = IA.LiaisonSolo({
         niveau: P.solo.niveau,
+        graine: P.defi ? P.defi.graine : undefined,
         rapide: estLocal() && new URLSearchParams(location.search).has("vite"), // tests automatiques
         lireOrdinateur: () => lire(CLE_ORDI),
         ecrireOrdinateur: (e) => ecrire(CLE_ORDI, e),
@@ -499,6 +517,15 @@
         solo: !!P.solo,
         niveau: P.solo ? P.solo.niveau : null,
       });
+      // Défi du jour : seul le premier essai de la journée compte
+      let defiCompte = false;
+      if (P.defi) {
+        const r = PG.enregistrerDefi(profil, P.defi.jour, { gagne: gagnant === "moi", tirs: mesCases.length });
+        defiCompte = r.compte;
+        P.defi.compte = r.compte;
+        P.defi.resultat = { jour: P.defi.jour, gagne: gagnant === "moi", tirs: mesCases.length, serie: profil.defi.serie };
+      }
+      P.gainXp = PG.ajouterXp(profil, PG.xpPartie({ gagne: gagnant === "moi", solo: !!P.solo, niveau: P.solo ? P.solo.niveau : null, defi: defiCompte }));
       sauverProfil();
     }
     ui.mode = null; ui.cible = null;
@@ -847,7 +874,52 @@
     $("#btn-palmares").textContent = "🏆 Palmarès et trophées" + (nbTrophees ? ` (${nbTrophees}/${Trophees.LISTE.length})` : "");
     document.querySelectorAll("#choix-niveau button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.niveau === profil.niveau)));
     afficherReglages();
+    afficherNiveau();
+    afficherDefi();
     $("#hors-ligne").hidden = navigator.onLine;
+  }
+
+  // Niveau de capitaine (accueil)
+  function afficherNiveau() {
+    const n = PG.niveauDe(profil.xp);
+    $("#niveau-texte").textContent = `Niveau ${n.niveau} · ${n.rang}`;
+    $("#niveau-reste").textContent = `— encore ${n.reste} XP pour le niveau ${n.niveau + 1}`;
+    $("#niveau-barre").style.width = Math.round(n.progres * 100) + "%";
+  }
+
+  // Carte « Défi du jour » (accueil)
+  function afficherDefi() {
+    const defi = PG.defiDuJour();
+    const fait = profil.defi && profil.defi.jours && profil.defi.jours[defi.jour];
+    const d = profil.defi || {};
+    $("#defi-regles").textContent = texteRegles(defi.regles) + " · contre " + IA.NIVEAUX.moyen.nom + ". La même flotte ennemie pour tout le monde aujourd'hui.";
+    const serieActive = d.serie > 0 && d.dernier && (d.dernier === defi.jour || d.dernier === PG.jourDe(new Date(Date.now() - 86400000)));
+    $("#defi-serie").hidden = !serieActive;
+    $("#defi-serie").textContent = `🔥 ${d.serie} jour${d.serie > 1 ? "s" : ""}`;
+    $("#defi-resultat").hidden = !fait;
+    if (fait) $("#defi-resultat").textContent = (fait.gagne ? `✅ Réussi en ${fait.tirs} tirs` : "❌ Perdu cette fois") + (d.meilleur ? ` · record : ${d.meilleur} tirs` : "") + ". Nouveau défi demain !";
+    $("#btn-defi").textContent = fait ? "Rejouer pour le plaisir" : "Relever le défi";
+    $("#btn-defi").className = "btn " + (fait ? "btn-fantome" : "btn-principal");
+    $("#btn-partager-defi-accueil").hidden = !fait;
+  }
+
+  // Couleur de MA flotte (décorative, débloquée avec le niveau)
+  function appliquerCouleur() {
+    document.body.dataset.flotte = PG.couleurValide(profil.couleur, PG.niveauDe(profil.xp).niveau);
+  }
+
+  async function partagerDefi(resultat) {
+    if (!resultat) return;
+    const message = PG.texteDefi(resultat);
+    const lien = location.origin + location.pathname;
+    if (navigator.share) {
+      try { await navigator.share({ title: "Escadre · Défi du jour", text: message, url: lien }); return; } catch (e) { if (e.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(message + "\n" + lien); toast("Résultat copié !"); } catch (e) { toast(message); }
+  }
+  function resultatDefiDuJour() {
+    const jour = PG.defiDuJour().jour, f = profil.defi && profil.defi.jours && profil.defi.jours[jour];
+    return f ? { jour, gagne: f.gagne, tirs: f.tirs, serie: profil.defi.serie } : null;
   }
 
   // Réglages de la nouvelle partie (mode, carte, navires bonus, navires collés)
@@ -1138,6 +1210,7 @@
     const jauge = document.createElement("span");
     jauge.className = "jauge-eau";
     const plein = P.main.length + P.offres.length >= M.STOCK_MAX;
+    jauge.hidden = plein && P.offres.length > 0; // le bouton « Choisir » suffit
     jauge.textContent = plein ? "Réserve pleine (2/2)" : "💧 " + s.serie + "/2 à l'eau";
     jauge.title = "Deux tirs à l'eau d'affilée = une compétence";
     zone.appendChild(jauge);
@@ -1183,6 +1256,21 @@
       liste.appendChild(li);
     });
     liste.hidden = !liste.children.length;
+    // Expérience gagnée
+    const g = P.gainXp, niv = PG.niveauDe(profil.xp);
+    let txtXp = g ? `+${g.gain} XP · Niveau ${niv.niveau} · ${niv.rang}` : "";
+    if (g && g.niveauApres > g.niveauAvant) txtXp = `🎉 Niveau ${g.niveauApres} atteint ! (+${g.gain} XP)`;
+    if (g && g.couleurs.length) txtXp += " · Nouvelle couleur : " + g.couleurs.map((id) => PG.COULEURS.find((c) => c.id === id).nom).join(", ") + " (dans le Palmarès)";
+    $("#fin-xp").textContent = txtXp;
+    // Défi du jour
+    const d = P.defi && P.defi.resultat;
+    $("#fin-defi").hidden = !d;
+    if (d) {
+      $("#fin-defi-texte").textContent = P.defi.compte
+        ? (d.gagne ? `Défi du jour réussi en ${d.tirs} tirs` : "Défi du jour perdu") + (profil.defi.meilleur ? ` · ton record : ${profil.defi.meilleur} tirs` : "") + ` · série : ${d.serie} jour${d.serie > 1 ? "s" : ""}`
+        : "Essai pour le plaisir : seul le premier essai du jour compte.";
+      $("#btn-partager-defi").hidden = !P.defi.compte;
+    }
     const btn = $("#btn-revanche");
     btn.disabled = P.veuxRevanche || P.adversaireParti;
     btn.textContent = P.veuxRevanche ? "En attente de " + P.nomAdverse + "…" : P.ilVeutRevanche ? "Accepter la revanche" : "Revanche";
@@ -1321,6 +1409,25 @@
     $("#pal-parties").textContent = profil.parties;
     $("#pal-victoires").textContent = profil.victoires;
     $("#pal-serie").textContent = profil.meilleureSerie;
+    const niv = PG.niveauDe(profil.xp);
+    $("#pal-niveau").textContent = `Niveau ${niv.niveau} · ${niv.rang} · ${niv.xp} XP`;
+    $("#pal-barre").style.width = Math.round(niv.progres * 100) + "%";
+    $("#pal-reste").textContent = `Encore ${niv.reste} XP pour le niveau ${niv.niveau + 1}.`;
+    const couleurs = $("#choix-couleur");
+    couleurs.innerHTML = "";
+    const actuelle = PG.couleurValide(profil.couleur, niv.niveau);
+    PG.COULEURS.forEach((c) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "pastille-couleur";
+      b.dataset.couleur = c.id;
+      const ok = c.niveau <= niv.niveau;
+      b.disabled = !ok;
+      b.setAttribute("aria-pressed", String(c.id === actuelle));
+      b.textContent = ok ? c.nom : "🔒 Niv. " + c.niveau;
+      b.title = ok ? c.nom : c.nom + " : se débloque au niveau " + c.niveau;
+      couleurs.appendChild(b);
+    });
     const duels = $("#liste-duels");
     duels.innerHTML = "";
     const liste = Trophees.duels(profil);
@@ -1423,6 +1530,15 @@
   $("#champ-nom").addEventListener("change", () => { profil.nom = nomJoueur(); sauverProfil(); });
   $("#btn-creer").addEventListener("click", () => { Sons.debloquer(); creerPartie(); });
   $("#btn-solo").addEventListener("click", () => { Sons.debloquer(); creerPartieSolo(); });
+  $("#btn-defi").addEventListener("click", () => { Sons.debloquer(); creerPartieDefi(); });
+  $("#btn-partager-defi").addEventListener("click", () => partagerDefi(P && P.defi && P.defi.resultat));
+  $("#btn-partager-defi-accueil").addEventListener("click", () => partagerDefi(resultatDefiDuJour()));
+  $("#choix-couleur").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-couleur]");
+    if (!b || b.disabled) return;
+    profil.couleur = b.dataset.couleur; sauverProfil(); appliquerCouleur();
+    document.querySelectorAll("#choix-couleur button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  });
   $("#choix-niveau").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-niveau]");
     if (!b) return;
@@ -1515,17 +1631,23 @@
      Démarrage
      ------------------------------------------------------------------ */
   remplirRegles();
-  const salle = new URLSearchParams(location.search).get("salle");
-  if (salle && (!P || P.code !== salle.toUpperCase())) {
+  appliquerCouleur();
+  const salle = R.nettoyerCode(new URLSearchParams(location.search).get("salle") || "");
+  const lienDirect = salle.length === 5 && profil.nom && (!P || P.phase === "fin") && (!P || P.code !== salle);
+  if (lienDirect) {
+    // Lien d'invitation et nom déjà connu : on rejoint directement la partie de l'ami
+    rejoindrePartie(salle);
+  } else if (salle && (!P || P.code !== salle)) {
     // Lien d'invitation : on pré-remplit le code. Si une autre partie existe,
     // elle reste proposée avec le bouton « Reprendre ».
     ui.accueil = true;
-    $("#champ-code").value = salle.toUpperCase().slice(0, 5);
+    $("#champ-code").value = salle;
     if (!profil.nom) $("#champ-nom").focus();
     toast("Entre ton nom puis touche « Rejoindre ».");
   }
   $("#btn-reprendre").addEventListener("click", () => { ui.accueil = false; lancer(); });
-  if (P && !ui.accueil) lancer(); else afficher();
+  if (lienDirect) { /* déjà lancée par rejoindrePartie */ }
+  else if (P && !ui.accueil) lancer(); else afficher();
 
   // Service worker : rend l'appli installable et utilisable hors ligne
   if ("serviceWorker" in navigator && location.protocol !== "file:") {

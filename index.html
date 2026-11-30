@@ -38,11 +38,27 @@
     <section class="carte">
       <label for="champ-nom" class="etiquette">Ton nom de capitaine</label>
       <input id="champ-nom" class="champ" maxlength="16" autocomplete="nickname" placeholder="Ex. : Yoann">
+      <div class="niveau-capitaine">
+        <p class="petit"><strong id="niveau-texte">Niveau 1 · Mousse</strong> <span id="niveau-reste"></span></p>
+        <div class="jauge-xp" aria-hidden="true"><span id="niveau-barre"></span></div>
+      </div>
     </section>
 
     <section class="carte" id="bloc-reprendre" hidden>
       <p class="petit">Une partie est en cours.</p>
       <button id="btn-reprendre" class="btn btn-principal">Reprendre la partie</button>
+    </section>
+
+    <!-- Défi du jour : même carte pour tout le monde, un essai compté par jour -->
+    <section class="carte defi" id="bloc-defi">
+      <div class="defi-tete">
+        <h2>🗓️ Défi du jour</h2>
+        <span id="defi-serie" class="defi-serie" hidden></span>
+      </div>
+      <p id="defi-regles" class="petit"></p>
+      <p id="defi-resultat" class="defi-resultat" hidden></p>
+      <button id="btn-defi" class="btn btn-principal">Relever le défi</button>
+      <button id="btn-partager-defi-accueil" class="btn btn-fantome" hidden>Partager mon résultat</button>
     </section>
 
     <!-- Réglages de la nouvelle partie (servent à deux et en solo) -->
@@ -216,6 +232,11 @@
       <div><strong id="fin-coules">0</strong><span>coulés</span></div>
     </div>
     <p id="fin-score" class="score-duel"></p>
+    <p id="fin-xp" class="fin-xp"></p>
+    <div id="fin-defi" class="fin-defi" hidden>
+      <p id="fin-defi-texte" class="petit"></p>
+      <button id="btn-partager-defi" class="btn btn-secondaire">📣 Partager mon résultat</button>
+    </div>
     <ul id="fin-trophees" class="liste-trophees nouveaux" hidden></ul>
     <p id="fin-honnetete" class="petit"></p>
     <button id="btn-revanche" class="btn btn-principal">Revanche</button>
@@ -255,6 +276,11 @@
       <div><strong id="pal-victoires">0</strong><span>victoires</span></div>
       <div><strong id="pal-serie">0</strong><span>meilleure série</span></div>
     </div>
+    <h3 class="sous-partie">Capitaine <span id="pal-niveau" class="petit"></span></h3>
+    <div class="jauge-xp" aria-hidden="true"><span id="pal-barre"></span></div>
+    <p id="pal-reste" class="petit"></p>
+    <p class="etiquette">Couleur de ta flotte</p>
+    <div id="choix-couleur" class="choix-couleur" role="group" aria-label="Couleur de ta flotte"></div>
     <h3 class="sous-partie">Face à face</h3>
     <ul id="liste-duels" class="liste-duels"></ul>
     <h3 class="sous-partie">Trophées <span id="compte-trophees" class="petit"></span></h3>
@@ -343,6 +369,7 @@
   <script src="js/discussion.js"></script>
   <script src="js/moteur.js"></script>
   <script src="js/trophees.js"></script>
+  <script src="js/progression.js"></script>
   <script src="js/ia.js"></script>
   <script src="js/sons.js"></script>
   <script src="js/reseau.js"></script>

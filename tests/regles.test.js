@@ -322,6 +322,93 @@ test("sécurité : la page n'accepte que son propre code (règle CSP stricte)", 
   const connect = (csp.match(/connect-src ([^;]+)/) || [])[1] || "";
   assert.deepStrictEqual(connect.trim().split(/\s+/).sort(), ["'self'", "https://0.peerjs.com", "wss://0.peerjs.com"].sort(), "connexions limitées au serveur de mise en relation PeerJS");
 });
+// ---------- Progression : niveau de capitaine, couleurs de flotte, défi du jour (v2.1) ----------
+const PG = require("../js/progression.js");
+test("expérience : une partie rapporte des points, une victoire et la difficulté en rapportent plus", () => {
+  const perdu = PG.xpPartie({ gagne: false });
+  const gagne = PG.xpPartie({ gagne: true });
+  const amiral = PG.xpPartie({ gagne: true, solo: true, niveau: "difficile" });
+  const defi = PG.xpPartie({ gagne: true, defi: true });
+  assert.ok(perdu > 0, "même une défaite rapporte un peu");
+  assert.ok(gagne > perdu && amiral > gagne && defi > gagne);
+});
+test("niveau de capitaine : seuils croissants, rang et progression vers le niveau suivant", () => {
+  assert.deepStrictEqual([PG.niveauDe(0).niveau, PG.niveauDe(49).niveau, PG.niveauDe(50).niveau, PG.niveauDe(150).niveau], [1, 1, 2, 3]);
+  assert.strictEqual(PG.niveauDe(0).rang, "Mousse");
+  const n = PG.niveauDe(100);
+  assert.strictEqual(n.niveau, 2);
+  assert.ok(n.progres > 0 && n.progres < 1, "barre de progression entre 0 et 1");
+  assert.strictEqual(n.reste, 50, "50 points avant le niveau 3");
+  assert.strictEqual(PG.niveauDe(-5).niveau, 1, "valeur absurde : niveau 1");
+  assert.strictEqual(PG.niveauDe("abc").niveau, 1);
+});
+test("gagner de l'expérience : signale le passage de niveau et les couleurs débloquées", () => {
+  const profil = { xp: 40 };
+  const r = PG.ajouterXp(profil, 30);
+  assert.strictEqual(profil.xp, 70);
+  assert.strictEqual(r.niveauAvant, 1);
+  assert.strictEqual(r.niveauApres, 2);
+  assert.deepStrictEqual(r.couleurs, ["acier"]);
+  assert.deepStrictEqual(PG.ajouterXp({}, 5).couleurs, [], "profil neuf sans xp : accepté");
+});
+test("couleurs de flotte : la marine est offerte, les autres se débloquent avec le niveau", () => {
+  assert.deepStrictEqual(PG.couleursDebloquees(1).map((c) => c.id), ["marine"]);
+  assert.ok(PG.couleursDebloquees(99).length === PG.COULEURS.length);
+  assert.strictEqual(PG.couleurValide("emeraude", 1), "marine", "couleur pas encore gagnée → marine");
+  assert.strictEqual(PG.couleurValide("__proto__", 99), "marine", "nom inconnu (ou piégé) → marine");
+  assert.strictEqual(PG.couleurValide("acier", 2), "acier");
+});
+test("défi du jour : même carte et même flotte ennemie pour tout le monde le même jour", () => {
+  const a = PG.defiDuJour(new Date(2026, 10, 30, 8)), b = PG.defiDuJour(new Date(2026, 10, 30, 22));
+  assert.strictEqual(a.jour, "2026-11-30");
+  assert.deepStrictEqual(a, b);
+  assert.deepStrictEqual(R.placementAleatoire(a.regles, PG.hasardDe(a.graine)), R.placementAleatoire(b.regles, PG.hasardDe(b.graine)));
+  const c = PG.defiDuJour(new Date(2026, 11, 1));
+  assert.notStrictEqual(a.graine, c.graine, "le lendemain, un autre défi");
+  assert.ok(R.flotteValide(R.placementAleatoire(c.regles, PG.hasardDe(c.graine)), c.regles));
+  // Sur une semaine, les réglages varient (taille et mode)
+  const semaine = [0, 1, 2, 3, 4, 5, 6].map((i) => PG.defiDuJour(new Date(2026, 11, 1 + i)).regles);
+  assert.ok(new Set(semaine.map((r) => r.taille)).size >= 2 && semaine.some((r) => r.competences) && semaine.some((r) => !r.competences));
+});
+test("défi du jour : un seul essai compté par jour, série de jours d'affilée, meilleur score", () => {
+  const profil = {};
+  assert.ok(PG.enregistrerDefi(profil, "2026-11-28", { gagne: true, tirs: 40 }).compte);
+  assert.ok(!PG.enregistrerDefi(profil, "2026-11-28", { gagne: true, tirs: 20 }).compte, "deuxième essai du jour : pas compté");
+  assert.strictEqual(profil.defi.meilleur, 40);
+  PG.enregistrerDefi(profil, "2026-11-29", { gagne: false, tirs: 60 });
+  assert.strictEqual(profil.defi.serie, 2, "jouer (même perdre) garde la série");
+  assert.strictEqual(profil.defi.meilleur, 40, "une défaite ne compte pas comme score");
+  PG.enregistrerDefi(profil, "2026-11-30", { gagne: true, tirs: 33 });
+  assert.deepStrictEqual([profil.defi.serie, profil.defi.meilleureSerie, profil.defi.meilleur], [3, 3, 33]);
+  PG.enregistrerDefi(profil, "2026-12-03", { gagne: true, tirs: 50 });
+  assert.strictEqual(profil.defi.serie, 1, "un jour manqué : la série repart à 1");
+  assert.strictEqual(PG.dejaJoue(profil, "2026-12-03"), true);
+  assert.strictEqual(PG.dejaJoue(profil, "2026-12-04"), false);
+  // Mémoire limitée : 60 jours maximum
+  for (let i = 0; i < 80; i++) PG.enregistrerDefi(profil, PG.jourDe(new Date(2027, 0, 1 + i)), { gagne: true, tirs: 30 });
+  assert.ok(Object.keys(profil.defi.jours).length <= 60);
+});
+test("défi du jour : texte à partager, sans rien révéler de la flotte", () => {
+  const t = PG.texteDefi({ jour: "2026-11-30", gagne: true, tirs: 33, serie: 3 });
+  assert.ok(t.includes("30/11") && t.includes("33") && t.includes("3"));
+  assert.ok(PG.texteDefi({ jour: "2026-11-30", gagne: false, tirs: 70, serie: 1 }).includes("coulé"));
+});
+test("défi du jour : l'ordinateur place la flotte du jour (la même pour tous)", () => {
+  const defi = PG.defiDuJour(new Date(2026, 10, 30));
+  let memo = null;
+  const ordi = IA.Ordinateur({ niveau: "moyen", rapide: true, graine: defi.graine, lire: () => null, ecrire: (e) => (memo = e), envoyer: () => {} });
+  ordi.recevoir({ t: "bienvenue", partieId: "defi1", premier: "hote", regles: defi.regles });
+  ordi.arreter();
+  assert.deepStrictEqual(memo.navires, R.placementAleatoire(defi.regles, PG.hasardDe(defi.graine)));
+});
+test("attaque : un code d'invitation venu d'un lien est nettoyé (lettres et chiffres, 5 maximum)", () => {
+  assert.strictEqual(R.nettoyerCode("ab12c"), "AB12C");
+  assert.strictEqual(R.nettoyerCode("<script>alert(1)</script>"), "SCRIP");
+  assert.strictEqual(R.nettoyerCode("__proto__"), "PROTO");
+  assert.strictEqual(R.nettoyerCode(null), "");
+  assert.strictEqual(R.nettoyerCode({ toString: () => "PIEGE" }), "", "seul un texte est accepté");
+  assert.strictEqual(R.nettoyerCode("A".repeat(10000)).length, 5);
+});
 // ---------- Service worker : ne jamais effacer la mémoire des autres applis ----------
 // Toutes les applis de ryoths.github.io partagent le même espace de caches (bug trouvé le 2026-11-30).
 const testSW = (async () => {

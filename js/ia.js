@@ -21,6 +21,7 @@
   const R = racine.Regles || req("./regles.js");
   const D = racine.Discussion || req("./discussion.js");
   const M = racine.Moteur || req("./moteur.js");
+  const PG = racine.Progression || req("./progression.js");
 
   const NIVEAUX = {
     facile:    { nom: "Matelot Robin",  titre: "Facile" },
@@ -247,7 +248,8 @@
       const r = R.normaliser(regles);
       E = {
         partieId, premier, regles: r,
-        navires: R.placementAleatoire(r),
+        // Défi du jour : la graine du jour donne la même flotte sur tous les téléphones
+        navires: R.placementAleatoire(r, Number.isInteger(options.graine) ? PG.hasardDe(options.graine) : undefined),
         defense: [], main: [], offresVues: 0,
         pret: false, adversairePret: false,
         journal: [], fin: false, revanche: false, flotteVue: false,
@@ -447,6 +449,7 @@
     const file = (fn) => setTimeout(() => { if (!fini) fn(); }, 0); // comme un vrai réseau : jamais instantané
     const ordi = Ordinateur({
       niveau: options.niveau,
+      graine: options.graine,
       rapide: options.rapide,
       lire: options.lireOrdinateur,
       ecrire: options.ecrireOrdinateur,

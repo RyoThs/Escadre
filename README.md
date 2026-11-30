@@ -22,6 +22,9 @@ Deux tirs à l'eau d'affilée = une compétence, à choisir parmi 3 tirées au s
 - **Réglages** avant chaque partie : mode Classique ou Compétences, taille de la carte, navires bonus.
 - **Seul contre l'ordinateur**, 3 niveaux : Matelot Robin (facile), Capitaine Hugo (moyen), Amiral Vega (difficile, calcule les cases les plus probables).
 - **Score face à face** gardé d'une partie à l'autre (« Toi 3 – 2 Léa ») et **10 trophées** à débloquer.
+- **Défi du jour** : la même carte et la même flotte ennemie pour tout le monde, un seul essai compté par jour, une série de jours d'affilée et un résultat à partager.
+- **Niveau de capitaine** (de Mousse à Amiral) : chaque partie rapporte de l'expérience et débloque des **couleurs de flotte** (purement décoratives, rien à acheter).
+- **Lien d'invitation direct** : l'ami qui a déjà utilisé l'appli rejoint la partie d'un seul geste.
 - **Replay** de la partie coup par coup à la fin, les deux flottes visibles.
 - **Anti-triche** : à la fin, chaque flotte est révélée et toutes les réponses sont revérifiées.
 
@@ -41,6 +44,7 @@ Deux tirs à l'eau d'affilée = une compétence, à choisir parmi 3 tirées au s
 | `js/moteur.js` | le journal des actions : tours, compétences, résultats, anti-triche (testé) |
 | `js/ia.js` | le mode solo : l'ordinateur joue comme un ami connecté (mêmes messages, compétences comprises) |
 | `js/trophees.js` | scores face à face et trophées (testés) |
+| `js/progression.js` | niveau de capitaine, couleurs de flotte, défi du jour (testés) |
 | `js/sons.js` | sons et vibrations |
 | `js/app.js` | le déroulé de la partie et l'affichage |
 | `sw.js`, `manifest.json`, `icons/` | ce qui rend l'appli installable et utilisable hors ligne |

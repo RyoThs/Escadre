@@ -292,6 +292,63 @@ async function scenarioConnexionImpossible(navigateur, base) {
   await ctx.close();
 }
 
+/* ---------------- Scénario 4 : défi du jour, niveau et couleurs (v2.1) ---------------- */
+async function scenarioDefi(navigateur, base) {
+  console.log("\n▶ Défi du jour : partie, expérience, série, essai unique");
+  const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 } });
+  const erreurs = [];
+  const A = await ctx.newPage();
+  surveillerErreurs(A, "défi", erreurs);
+  await A.goto(`${base}/index.html?local=1&vite=1`);
+  await A.fill("#champ-nom", "Yoann");
+  verifier((await A.textContent("#niveau-texte")).includes("Niveau 1 · Mousse"), "accueil : niveau de capitaine affiché (" + (await A.textContent("#niveau-texte")) + ")");
+  verifier((await A.textContent("#btn-defi")) === "Relever le défi", "accueil : défi du jour proposé");
+  await A.click("#btn-defi");
+  verifier((await A.textContent("#texte-reseau")).includes("Partie solo"), "défi lancé contre l'ordinateur");
+  await A.click("#btn-hasard");
+  await A.click("#btn-pret");
+  await A.waitForFunction(bataille, null, { timeout: 15000 });
+  const { tours } = await jouerJusquALaFin([A], 180000);
+  verifier(fini(await titre(A)), `défi terminé après ${tours} tours`);
+  await A.waitForSelector("#fenetre-fin[open]", { timeout: 10000 });
+  verifier(/\+\d+ XP|Niveau \d+ atteint/.test(await A.textContent("#fin-xp")), "fin : expérience gagnée (" + (await A.textContent("#fin-xp")) + ")");
+  verifier(await A.isVisible("#fin-defi"), "fin : résultat du défi affiché (" + (await A.textContent("#fin-defi-texte")) + ")");
+  verifier(await A.isVisible("#btn-partager-defi"), "fin : bouton pour partager le résultat");
+  await A.click("#btn-accueil");
+  verifier(await A.isVisible("#defi-resultat"), "accueil : résultat du jour (" + (await A.textContent("#defi-resultat")) + ")");
+  verifier((await A.textContent("#btn-defi")) === "Rejouer pour le plaisir", "accueil : un seul essai compté par jour");
+  verifier((await A.textContent("#defi-serie")).includes("1 jour"), "accueil : série de 1 jour");
+  await A.click("#btn-palmares");
+  verifier((await A.$$eval("#choix-couleur button", (b) => b.length)) === 6, "palmarès : 6 couleurs de flotte");
+  verifier((await A.getAttribute('#choix-couleur [data-couleur="marine"]', "aria-pressed")) === "true", "palmarès : la marine est choisie par défaut");
+  verifier(await A.isDisabled('#choix-couleur [data-couleur="abysse"]'), "palmarès : les couleurs de haut niveau sont verrouillées");
+  verifier(erreurs.length === 0, "aucune erreur JavaScript" + (erreurs.length ? " : " + erreurs.join(" | ") : ""));
+  await ctx.close();
+}
+
+/* ---------------- Scénario 5 : lien d'invitation direct ---------------- */
+async function scenarioLienDirect(navigateur, base) {
+  console.log("\n▶ Lien d'invitation : l'ami qui a déjà un nom rejoint d'un seul geste");
+  const ctx = await navigateur.newContext({ viewport: { width: 390, height: 844 } });
+  const erreurs = [];
+  const A = await ctx.newPage(), B = await ctx.newPage();
+  surveillerErreurs(A, "A", erreurs); surveillerErreurs(B, "B", erreurs);
+  await A.goto(`${base}/index.html?local=1`);
+  await A.fill("#champ-nom", "Yoann");
+  await A.click("#btn-creer");
+  await A.waitForFunction(() => /^[A-Z0-9]{5}$/.test(document.querySelector("#code-partie").textContent));
+  const code = await A.textContent("#code-partie");
+  // Léa a déjà utilisé l'appli : son nom est connu
+  await B.goto(`${base}/index.html?local=1`);
+  await B.fill("#champ-nom", "Léa");
+  await B.press("#champ-nom", "Tab");
+  await B.goto(`${base}/index.html?salle=${code.toLowerCase()}&local=1`);
+  await B.waitForFunction(() => document.querySelector("#texte-reseau").textContent.includes("En ligne avec Yoann"), null, { timeout: 30000 });
+  verifier(true, "Léa rejoint directement, sans recopier le code ni toucher « Rejoindre »");
+  verifier(erreurs.length === 0, "aucune erreur JavaScript" + (erreurs.length ? " : " + erreurs.join(" | ") : ""));
+  await ctx.close();
+}
+
 (async () => {
   const serveur = await demarrerServeur();
   const base = "http://127.0.0.1:" + serveur.address().port;
@@ -301,6 +358,8 @@ async function scenarioConnexionImpossible(navigateur, base) {
     await scenarioSolo(navigateur, base, { mode: "normal", taille: 8, bonus: 0, niveau: "facile", nomOrdi: "Matelot Robin", attenduCases: 27 });
     await scenarioDeuxJoueurs(navigateur, base);
     await scenarioConnexionImpossible(navigateur, base);
+    await scenarioDefi(navigateur, base);
+    await scenarioLienDirect(navigateur, base);
   } catch (e) {
     console.log("  ✘ Erreur inattendue :", e.message);
     echecs++;
