@@ -149,12 +149,14 @@ h2 { font: 600 20px/1.2 var(--serif); margin: 0 0 6px; }
 .silhouette { z-index: 0; pointer-events: none; position: relative; min-width: 0; min-height: 0; }
 .silhouette svg { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); display: block; overflow: visible;
   filter: drop-shadow(0 2px 2px rgba(23, 40, 74, .25)); }
-.n-coque { fill: #2C3F66; stroke: #14223F; stroke-width: 3; vector-effect: non-scaling-stroke; }
-.n-coque.sous-marin { fill: #233453; }
-.n-pont { fill: #3D5488; }
-.n-detail { fill: #9DB2D6; stroke: #14223F; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.n-ombre { fill: #22355C; }
-.n-canon { stroke: #14223F; stroke-width: 6; stroke-linecap: round; }
+/* Couleurs des navires : variables, pour les « couleurs de flotte » débloquées avec le niveau */
+:root { --nv-coque: #2C3F66; --nv-trait: #14223F; --nv-pont: #3D5488; --nv-detail: #9DB2D6; --nv-ombre: #22355C; --nv-sm: #233453; }
+.n-coque { fill: var(--nv-coque); stroke: var(--nv-trait); stroke-width: 3; vector-effect: non-scaling-stroke; }
+.n-coque.sous-marin { fill: var(--nv-sm); }
+.n-pont { fill: var(--nv-pont); }
+.n-detail { fill: var(--nv-detail); stroke: var(--nv-trait); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.n-ombre { fill: var(--nv-ombre); }
+.n-canon { stroke: var(--nv-trait); stroke-width: 6; stroke-linecap: round; }
 .n-marque { fill: #E9EEF6; stroke: #E9EEF6; stroke-width: 3; }
 .n-piste { stroke: #E9EEF6; stroke-width: 3; stroke-dasharray: 18 12; vector-effect: non-scaling-stroke; }
 .n-piste.fine { stroke-width: 1.5; opacity: .6; }
@@ -256,7 +258,7 @@ h2 { font: 600 20px/1.2 var(--serif); margin: 0 0 6px; }
 @keyframes bulle { 0% { opacity: 0; transform: translate(-50%, 30px) scale(.5); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -40px); } }
 
 .toast {
-  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 64px); transform: translateX(-50%) translateY(-20px);
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 8px); transform: translateX(-50%) translateY(-20px);
   background: var(--encre); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 14px;
   max-width: calc(100vw - 32px); opacity: 0; transition: .25s; pointer-events: none; z-index: 30; text-align: center;
 }
@@ -449,3 +451,39 @@ h2 { font: 600 20px/1.2 var(--serif); margin: 0 0 6px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* ---------- v2.1 : couleurs de MA flotte (les navires ennemis gardent la couleur marine) ---------- */
+body[data-flotte="acier"] :is(#grille-moi, #replay-moi, #grille-defense, #quai) { --nv-coque: #4A5560; --nv-trait: #20262D; --nv-pont: #66737F; --nv-detail: #C3CCD4; --nv-ombre: #353E47; --nv-sm: #3E4851; }
+body[data-flotte="emeraude"] :is(#grille-moi, #replay-moi, #grille-defense, #quai) { --nv-coque: #1F5A4E; --nv-trait: #0E2E27; --nv-pont: #2E7A69; --nv-detail: #A6D6C7; --nv-ombre: #184539; --nv-sm: #1A4C42; }
+body[data-flotte="prune"] :is(#grille-moi, #replay-moi, #grille-defense, #quai) { --nv-coque: #5B3A6B; --nv-trait: #2E1A38; --nv-pont: #7A5590; --nv-detail: #D4BEE0; --nv-ombre: #452C52; --nv-sm: #4E3160; }
+body[data-flotte="or"] :is(#grille-moi, #replay-moi, #grille-defense, #quai) { --nv-coque: #7A5A1E; --nv-trait: #3D2C0C; --nv-pont: #A07A2C; --nv-detail: #F0D9A0; --nv-ombre: #5E4517; --nv-sm: #6B4E19; }
+body[data-flotte="abysse"] :is(#grille-moi, #replay-moi, #grille-defense, #quai) { --nv-coque: #141B29; --nv-trait: #000; --nv-pont: #263048; --nv-detail: #6B7FA3; --nv-ombre: #0B0F18; --nv-sm: #10161F; }
+
+/* ---------- v2.1 : niveau de capitaine ---------- */
+.niveau-capitaine { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.jauge-xp { flex: none; height: 8px; border-radius: 999px; background: var(--eau); overflow: hidden; }
+.jauge-xp span { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, var(--encre), var(--corail)); transition: width .6s; }
+.fin-xp { margin: 0; text-align: center; font-weight: 600; color: var(--encre); }
+.fin-xp:empty { display: none; }
+.fin-defi { display: flex; flex-direction: column; gap: 8px; text-align: center; }
+
+/* ---------- v2.1 : défi du jour ---------- */
+.carte.defi { border: 1.5px solid var(--corail); box-shadow: 0 6px 20px rgba(224, 83, 61, .12); }
+.defi-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.defi-serie { font-weight: 700; font-size: 14px; color: var(--corail-fonce); background: rgba(224, 83, 61, .1); padding: 4px 10px; border-radius: 999px; }
+.defi-resultat { margin: 0; font-weight: 600; }
+
+/* ---------- v2.1 : choix de la couleur de flotte (Palmarès) ---------- */
+.choix-couleur { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.pastille-couleur { min-height: 40px; border-radius: 10px; border: 1.5px solid var(--trait); background: var(--carte); color: var(--encre); font-weight: 600; font-size: 14px; }
+.pastille-couleur[aria-pressed="true"] { border-color: var(--encre); box-shadow: 0 0 0 3px rgba(23, 40, 74, .15); }
+.pastille-couleur:disabled { opacity: .5; font-weight: 500; }
+.pastille-couleur[data-couleur="marine"]::before, .pastille-couleur[data-couleur="acier"]::before, .pastille-couleur[data-couleur="emeraude"]::before,
+.pastille-couleur[data-couleur="prune"]::before, .pastille-couleur[data-couleur="or"]::before, .pastille-couleur[data-couleur="abysse"]::before {
+  content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.pastille-couleur[data-couleur="marine"]::before { background: #2C3F66; }
+.pastille-couleur[data-couleur="acier"]::before { background: #4A5560; }
+.pastille-couleur[data-couleur="emeraude"]::before { background: #1F5A4E; }
+.pastille-couleur[data-couleur="prune"]::before { background: #5B3A6B; }
+.pastille-couleur[data-couleur="or"]::before { background: #A07A2C; }
+.pastille-couleur[data-couleur="abysse"]::before { background: #141B29; }
