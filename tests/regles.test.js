@@ -322,4 +322,22 @@ test("sécurité : la page n'accepte que son propre code (règle CSP stricte)", 
   const connect = (csp.match(/connect-src ([^;]+)/) || [])[1] || "";
   assert.deepStrictEqual(connect.trim().split(/\s+/).sort(), ["'self'", "https://0.peerjs.com", "wss://0.peerjs.com"].sort(), "connexions limitées au serveur de mise en relation PeerJS");
 });
-console.log(`\n${ok} tests réussis`);
+// ---------- Service worker : ne jamais effacer la mémoire des autres applis ----------
+// Toutes les applis de ryoths.github.io partagent le même espace de caches (bug trouvé le 2026-11-30).
+const testSW = (async () => {
+  const nom = "service worker : à l'activation, ne supprime que les caches d'Escadre (jamais ceux des autres applis)";
+  const fs = require("fs"), vm = require("vm");
+  const caches = new Set(["escadre-ancienne", "workbox-precache-v2-https://ryoths.github.io/Listo/", "fluxe-suivi-v58", "seogi-quest-v0.5.0"]);
+  const ecouteurs = {}, attentes = [];
+  const self = { addEventListener: (t, f) => (ecouteurs[t] = f), skipWaiting() {}, clients: { claim() {} } };
+  const fauxCaches = { keys: async () => [...caches], delete: async (c) => caches.delete(c), open: async () => ({ addAll: async () => {} }), match: async () => undefined };
+  vm.runInNewContext(fs.readFileSync(__dirname + "/../sw.js", "utf8"), { self, caches: fauxCaches, location: { origin: "https://ryoths.github.io" }, URL, fetch: async () => ({}) });
+  ecouteurs.activate({ waitUntil: (p) => attentes.push(p) });
+  await Promise.all(attentes);
+  assert.ok(!caches.has("escadre-ancienne"), "l'ancien cache d'Escadre doit être supprimé");
+  for (const autre of ["workbox-precache-v2-https://ryoths.github.io/Listo/", "fluxe-suivi-v58", "seogi-quest-v0.5.0"])
+    assert.ok(caches.has(autre), `le cache d'une autre appli a été effacé : ${autre}`);
+  ok++; console.log("✔", nom);
+})();
+
+testSW.then(() => console.log(`\n${ok} tests réussis`), (e) => { console.error("✘ service worker :", e.message); process.exitCode = 1; });
