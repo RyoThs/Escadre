@@ -393,6 +393,22 @@ test("défi du jour : texte à partager, sans rien révéler de la flotte", () =
   assert.ok(t.includes("30/11") && t.includes("33") && t.includes("3"));
   assert.ok(PG.texteDefi({ jour: "2026-11-30", gagne: false, tirs: 70, serie: 1 }).includes("coulé"));
 });
+test("bouclier inutilisable : plus aucune case intacte sans bouclier → compétence impossible (bug du 2026-12-01)", () => {
+  const regles = { taille: 10 };
+  const navires = R.placementAleatoire(regles, graine(7));
+  const cases = navires.flatMap((n) => R.casesDe(n));
+  const derniere = cases.pop();
+  // L'ami (invité) a touché toutes mes cases sauf une
+  const journal = cases.map((c, i) => ({ g: i + 1, qui: "invite", type: "tir", p: { x: c.x, y: c.y }, res: { cases: [] } }));
+  assert.strictEqual(M.defenseUtilisable("bouclier", navires, [], journal, "hote", regles), true, "une case intacte : bouclier possible");
+  // Je protège ma dernière case intacte
+  const g = journal.length + 1;
+  journal.push({ g, qui: "hote", type: "bouclier", p: {}, res: { cases: [] } });
+  const defense = [{ type: "bouclier", x: derniere.x, y: derniere.y, g }];
+  assert.strictEqual(M.defenseUtilisable("bouclier", navires, defense, journal, "hote", regles), false, "toutes protégées : bouclier impossible");
+  assert.strictEqual(M.defenseUtilisable("mine", navires, defense, journal, "hote", regles), true, "il reste des cases vides : mine possible");
+  assert.strictEqual(M.defenseUtilisable("sonar", navires, defense, journal, "hote", regles), true, "les autres compétences ne sont pas concernées");
+});
 test("défi du jour : l'ordinateur place la flotte du jour (la même pour tous)", () => {
   const defi = PG.defiDuJour(new Date(2026, 10, 30));
   let memo = null;

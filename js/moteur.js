@@ -380,7 +380,18 @@
     return { mot: "info" };
   }
 
+  /* Une compétence de défense (bouclier, mine) a-t-elle au moins une case possible ?
+     Sinon, son bouton doit être grisé (ex. : toutes mes cases intactes ont déjà un bouclier). */
+  function defenseUtilisable(type, navires, defense, journal, defenseur, regles) {
+    if (type !== "bouclier" && type !== "mine") return true;
+    const e = etatDefense(navires, defense, journal, defenseur, regles);
+    const n = R.normaliser(regles).taille;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (e.defensePossible(type, x, y)) return true;
+    return false;
+  }
+
   const api = {
+    defenseUtilisable,
     COMPETENCES, COMMUNES, STOCK_MAX, autre,
     normaliserParams, casesVisees, zoneExaminee, EtatDefense, etatDefense,
     quiJoue, stock, reserve, tirage, actionValide, connaissance, verifierDefense, nettoyerRes, resume,
