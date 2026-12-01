@@ -1194,7 +1194,9 @@
       b.dataset.competence = id;
       b.textContent = c.icone + " " + c.nom;
       b.title = c.desc;
-      b.disabled = !monTour();
+      const possible = M.defenseUtilisable(id, P.navires, P.defense, P.journal, moi(), P.regles);
+      b.disabled = !monTour() || !possible;
+      if (!possible) b.title = c.nom + " : aucune case possible pour l'instant";
       b.addEventListener("click", () => choisirCompetence(id));
       zone.appendChild(b);
     });
