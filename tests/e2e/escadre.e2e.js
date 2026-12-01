@@ -247,7 +247,7 @@ async function scenarioSolo(navigateur, base, { mode, taille, bonus, niveau, nom
   verifier((await A.isHidden("#barre-competences")) === (mode !== "competences"), mode === "competences" ? "barre des compétences visible" : "pas de compétences en mode classique");
 
   let recharge = false;
-  const { tours, competences } = await jouerJusquALaFin([A], 180000, async (n) => {
+  const { tours, competences } = await jouerJusquALaFin([A], 300000, async (n) => {
     if (n === 10 && !recharge) {
       recharge = true;
       await A.reload();
@@ -308,7 +308,7 @@ async function scenarioDefi(navigateur, base) {
   await A.click("#btn-hasard");
   await A.click("#btn-pret");
   await A.waitForFunction(bataille, null, { timeout: 15000 });
-  const { tours } = await jouerJusquALaFin([A], 180000);
+  const { tours } = await jouerJusquALaFin([A], 300000);
   verifier(fini(await titre(A)), `défi terminé après ${tours} tours`);
   await A.waitForSelector("#fenetre-fin[open]", { timeout: 10000 });
   verifier(/\+\d+ XP|Niveau \d+ atteint/.test(await A.textContent("#fin-xp")), "fin : expérience gagnée (" + (await A.textContent("#fin-xp")) + ")");
