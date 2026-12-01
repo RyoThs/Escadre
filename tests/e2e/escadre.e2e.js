@@ -16,18 +16,22 @@ const { chromium } = require("playwright");
 const RACINE = path.join(__dirname, "..", "..");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml" };
 
-// Petit serveur web pour servir le jeu pendant les tests
-function demarrerServeur() {
+// Petit serveur web pour servir le jeu pendant les tests.
+// cacheHttp : comme GitHub Pages, le navigateur garde chaque fichier 10 minutes ;
+// serveur.remplacer(chemin, contenu) simule une nouvelle version mise en ligne pour ce fichier.
+function demarrerServeur({ cacheHttp = false } = {}) {
+  const remplacements = new Map();
   const serveur = http.createServer((req, res) => {
     const chemin = decodeURIComponent(new URL(req.url, "http://x").pathname);
     const fichier = path.join(RACINE, chemin === "/" ? "index.html" : chemin);
     if (!fichier.startsWith(RACINE)) { res.writeHead(403); res.end(); return; }
     fs.readFile(fichier, (err, data) => {
       if (err) { res.writeHead(404); res.end(); return; }
-      res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] || "application/octet-stream" });
-      res.end(data);
+      res.writeHead(200, { "Content-Type": TYPES[path.extname(fichier)] || "application/octet-stream", ...(cacheHttp ? { "Cache-Control": "max-age=600" } : {}) });
+      res.end(remplacements.has(fichier) ? remplacements.get(fichier) : data);
     });
   });
+  serveur.remplacer = (chemin, contenu) => remplacements.set(path.join(RACINE, chemin), contenu);
   return new Promise((ok) => serveur.listen(0, "127.0.0.1", () => ok(serveur)));
 }
 
@@ -349,6 +353,38 @@ async function scenarioLienDirect(navigateur, base) {
   await ctx.close();
 }
 
+// Mise à jour : la nouvelle version doit s'installer en entier, même si le navigateur garde les fichiers 10 minutes.
+async function scenarioMiseAJour(navigateur) {
+  console.log("\n▶ Mise à jour de l'appli (navigateur qui garde les fichiers 10 minutes, comme GitHub Pages)");
+  const pages = await demarrerServeur({ cacheHttp: true });
+  const base = "http://127.0.0.1:" + pages.address().port;
+  const ctx = await navigateur.newContext();
+  try {
+    const page = await ctx.newPage();
+    await page.goto(base + "/index.html");
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    const sw = fs.readFileSync(path.join(RACINE, "sw.js"), "utf8");
+    pages.remplacer("sw.js", sw.replace(/const VERSION = "[^"]+"/, 'const VERSION = "v9.9.9"'));
+    pages.remplacer("index.html", fs.readFileSync(path.join(RACINE, "index.html"), "utf8").replace("<head>", '<head><meta name="essai" content="nouvelle">'));
+    pages.remplacer("js/regles.js", fs.readFileSync(path.join(RACINE, "js/regles.js"), "utf8") + "\n/* ESSAI_VERSION nouvelle */\n");
+    await page.reload();
+    let t = 0;
+    while ((await page.evaluate(() => caches.keys())).join() !== "escadre-v9.9.9" && t++ < 60) await page.waitForTimeout(500);
+    verifier(t < 60, "la nouvelle version s'installe et remplace l'ancienne");
+    const contenu = await page.evaluate(async () => {
+      const c = await caches.open("escadre-v9.9.9");
+      const lire = async (u) => { const r = await c.match(u, { ignoreSearch: true }); return r ? r.text() : ""; };
+      return { page: await lire("./index.html"), regles: await lire("./js/regles.js") };
+    });
+    verifier(contenu.page.includes('name="essai"'), "la nouvelle page est en mémoire, pas l'ancienne");
+    verifier(contenu.regles.includes("ESSAI_VERSION"), "le nouveau code des règles est en mémoire, pas l'ancien");
+  } finally {
+    await ctx.close();
+    pages.close();
+  }
+}
+
 (async () => {
   const serveur = await demarrerServeur();
   const base = "http://127.0.0.1:" + serveur.address().port;
@@ -360,6 +396,7 @@ async function scenarioLienDirect(navigateur, base) {
     await scenarioConnexionImpossible(navigateur, base);
     await scenarioDefi(navigateur, base);
     await scenarioLienDirect(navigateur, base);
+    await scenarioMiseAJour(navigateur);
   } catch (e) {
     console.log("  ✘ Erreur inattendue :", e.message);
     echecs++;
