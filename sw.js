@@ -1,6 +1,6 @@
 /* Escadre — service worker : garde l'appli en mémoire pour l'ouvrir même sans réseau.
    ⚠️ Change VERSION à chaque mise à jour, sinon les téléphones gardent l'ancienne. */
-const VERSION = "v2.1.0";
+const VERSION = "v2.1.1";
 const CACHE = "escadre-" + VERSION;
 const FICHIERS = [
   "./", "./index.html", "./style.css", "./manifest.json",
@@ -9,8 +9,10 @@ const FICHIERS = [
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/apple-touch-icon.png",
 ];
 
+// « reload » : chaque fichier est téléchargé à neuf. Sinon le navigateur peut redonner un ancien fichier
+// gardé 10 minutes (GitHub Pages) et la nouvelle version serait un mélange d'ancien et de nouveau.
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: "reload" })))));
   self.skipWaiting();
 });
 

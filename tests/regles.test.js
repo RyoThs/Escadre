@@ -443,4 +443,22 @@ const testSW = (async () => {
   ok++; console.log("✔", nom);
 })();
 
-testSW.then(() => console.log(`\n${ok} tests réussis`), (e) => { console.error("✘ service worker :", e.message); process.exitCode = 1; });
+// Installation : chaque fichier téléchargé à neuf (bug trouvé sur Seogi Quest le 2026-12-01 : GitHub Pages
+// fait garder les fichiers 10 minutes au navigateur, et la nouvelle version devenait un mélange d'ancien et de nouveau).
+const testInstallation = (async () => {
+  const nom = "service worker : à l'installation, chaque fichier est téléchargé à neuf (jamais depuis la mémoire courte du navigateur)";
+  const fs = require("fs"), vm = require("vm");
+  const demandes = [], ecouteurs = {}, attentes = [];
+  const self = { addEventListener: (t, f) => (ecouteurs[t] = f), skipWaiting() {}, clients: { claim() {} } };
+  const fauxCaches = { keys: async () => [], delete: async () => true, open: async () => ({ addAll: async (l) => { demandes.push(...l); } }), match: async () => undefined };
+  // dans le téléphone, une adresse « ./ » se lit à partir de celle du service worker
+  const RequestTel = class extends Request { constructor(u, o) { super(new URL(u, "https://ryoths.github.io/Escadre/sw.js"), o); } };
+  vm.runInNewContext(fs.readFileSync(__dirname + "/../sw.js", "utf8"), { self, caches: fauxCaches, location: { origin: "https://ryoths.github.io" }, URL, Request: RequestTel, fetch: async () => ({}) });
+  ecouteurs.install({ waitUntil: (p) => attentes.push(p) });
+  await Promise.all(attentes);
+  assert.ok(demandes.length >= 15, demandes.length + " fichiers demandés");
+  for (const d of demandes) assert.strictEqual(typeof d === "string" ? "texte (mémoire courte possible)" : d.cache, "reload", String(d.url || d));
+  ok++; console.log("✔", nom);
+})();
+
+Promise.all([testSW, testInstallation]).then(() => console.log(`\n${ok} tests réussis`), (e) => { console.error("✘ service worker :", e.message); process.exitCode = 1; });
